@@ -10,16 +10,17 @@ import java.util.List;
 
 public final class SampleFileLoader {
 
-    private static final String HEADER = "id;label;source;featureCount;status";
+    private static final List<String> HEADER =
+            List.of("id", "label", "source", "featureCount", "status");
 
     public LoadResult load(Path path) {
         List<DataSample> samples = new ArrayList<>();
         List<ValidationError> errors = new ArrayList<>();
 
         try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
-            String header = reader.readLine();
-            if (!HEADER.equals(header) && !("\uFEFF" + HEADER).equals(header)) {
-                errors.add(new ValidationError(1, "header", "Expected header: " + HEADER));
+            if (!isValidHeader(reader.readLine())) {
+                errors.add(new ValidationError(1, "header",
+                        "Expected header: " + String.join(";", HEADER)));
                 return new LoadResult(samples, errors);
             }
 
@@ -44,26 +45,40 @@ public final class SampleFileLoader {
         return new LoadResult(samples, errors);
     }
 
+    private boolean isValidHeader(String header) {
+        if (header == null) {
+            return false;
+        }
+        if (header.startsWith("\uFEFF")) {
+            header = header.substring(1);
+        }
+        try {
+            return HEADER.equals(SampleRowParser.split(header));
+        } catch (InvalidFieldException e) {
+            return false;
+        }
+    }
+
     private DataSample parseSample(String line) {
-        String[] fields = line.split(";", -1);
-        if (fields.length != 5) {
-            throw new InvalidFieldException("row", "Expected 5 fields");
+        List<String> fields = SampleRowParser.split(line);
+        if (fields.size() != HEADER.size()) {
+            throw new InvalidFieldException("row", "Expected " + HEADER.size() + " fields");
         }
 
         int featureCount;
         try {
-            featureCount = Integer.parseInt(fields[3]);
+            featureCount = Integer.parseInt(fields.get(3));
         } catch (NumberFormatException e) {
             throw new InvalidFieldException("featureCount", "Expected an integer");
         }
 
         SampleStatus status;
         try {
-            status = SampleStatus.valueOf(fields[4]);
+            status = SampleStatus.valueOf(fields.get(4));
         } catch (IllegalArgumentException e) {
-            throw new InvalidFieldException("status", "Unknown status: " + fields[4]);
+            throw new InvalidFieldException("status", "Unknown status: " + fields.get(4));
         }
 
-        return new DataSample(fields[0], fields[1], fields[2], featureCount, status);
+        return new DataSample(fields.get(0), fields.get(1), fields.get(2), featureCount, status);
     }
 }

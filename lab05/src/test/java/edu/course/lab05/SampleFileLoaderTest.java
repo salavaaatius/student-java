@@ -169,6 +169,83 @@ class SampleFileLoaderTest {
     }
 
     @Test
+    void readsSemicolonsAndEscapedQuotesInsideFields() throws IOException {
+        LoadResult result = loadLines(HEADER,
+                "S-1;\"кот; серый\";\"камера \"\"А\"\"\";8;READY");
+
+        assertTrue(result.getErrors().isEmpty());
+        assertEquals(1, result.getSamples().size());
+        DataSample sample = result.getSamples().get(0);
+        assertEquals("кот; серый", sample.getLabel());
+        assertEquals("камера \"А\"", sample.getSource());
+    }
+
+    @Test
+    void acceptsQuotedHeaderAndValues() throws IOException {
+        LoadResult result = loadLines(
+                "\"id\";\"label\";\"source\";\"featureCount\";\"status\"",
+                "\"S-1\";\"cat\";\"camera\";\"32\";\"NEW\"");
+
+        assertTrue(result.getErrors().isEmpty());
+        DataSample sample = result.getSamples().get(0);
+        assertEquals("S-1", sample.getId());
+        assertEquals(32, sample.getFeatureCount());
+        assertEquals(SampleStatus.NEW, sample.getStatus());
+    }
+
+    @Test
+    void rejectsEmptyQuotedField() throws IOException {
+        LoadResult result = loadLines(HEADER, "S-1;\"\";camera;2;READY");
+
+        assertTrue(result.getSamples().isEmpty());
+        assertEquals(1, result.getErrors().size());
+        checkError(result.getErrors().get(0), 2, "label");
+    }
+
+    @Test
+    void malformedQuotesDoNotAffectTheNextRecord() throws IOException {
+        LoadResult result = loadLines(HEADER,
+                "S-1;\"cat;camera;1;NEW",
+                "S-2;ca\"t;camera;2;NEW",
+                "S-3;\"cat\"x;camera;3;NEW",
+                "S-4;dog;camera;4;READY");
+
+        assertEquals(1, result.getSamples().size());
+        assertEquals("S-4", result.getSamples().get(0).getId());
+        assertEquals(3, result.getErrors().size());
+        checkError(result.getErrors().get(0), 2, "row");
+        checkError(result.getErrors().get(1), 3, "row");
+        checkError(result.getErrors().get(2), 4, "row");
+    }
+
+    @Test
+    void reportsUnclosedQuoteInHeader() throws IOException {
+        LoadResult result = loadLines("\"id;label;source;featureCount;status");
+
+        assertTrue(result.getSamples().isEmpty());
+        assertEquals(1, result.getErrors().size());
+        checkError(result.getErrors().get(0), 1, "header");
+    }
+
+    @Test
+    void resultListsCannotBeModified() throws IOException {
+        LoadResult result = loadLines(HEADER,
+                "S-1;cat;camera;1;NEW",
+                "S-2;dog;camera;bad;READY");
+
+        assertThrows(UnsupportedOperationException.class, () -> result.getSamples().clear());
+        assertThrows(UnsupportedOperationException.class, () -> result.getErrors().clear());
+    }
+
+    @Test
+    void directoryCannotBeReadAsSampleFile() {
+        DataLoadingException error = assertThrows(DataLoadingException.class,
+                () -> loader.load(tempDir));
+
+        assertInstanceOf(IOException.class, error.getCause());
+    }
+
+    @Test
     void preservesCauseWhenFileIsMissing() {
         Path missing = tempDir.resolve("missing.txt");
 
