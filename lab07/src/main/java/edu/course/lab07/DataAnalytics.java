@@ -46,4 +46,10 @@ public final class DataAnalytics {
                 .sorted(BY_FEATURE_COUNT_AND_ID)
                 .toList();
     }
+
+    public static Map<String, Double> averageFeatureCountBySource(List<DataSample> samples) {
+        return samples.stream()
+                .collect(Collectors.groupingBy(DataSample::getSource,
+                        LinkedHashMap::new, Collectors.averagingInt(DataSample::getFeatureCount)));
+    }
 }

@@ -27,6 +27,7 @@ class DataAnalyticsTest {
         assertTrue(DataAnalytics.countBySource(samples).isEmpty());
         assertTrue(DataAnalytics.maxByFeatureCount(samples).isEmpty());
         assertTrue(DataAnalytics.sortByFeatureCountAndId(samples).isEmpty());
+        assertTrue(DataAnalytics.averageFeatureCountBySource(samples).isEmpty());
     }
 
     @Test
@@ -38,6 +39,7 @@ class DataAnalyticsTest {
         assertEquals(Map.of("camera-2", 1L), DataAnalytics.countBySource(samples));
         assertEquals(Optional.of(cat), DataAnalytics.maxByFeatureCount(samples));
         assertEquals(samples, DataAnalytics.sortByFeatureCountAndId(samples));
+        assertEquals(Map.of("camera-2", 16.0), DataAnalytics.averageFeatureCountBySource(samples));
     }
 
     @Test
@@ -101,6 +103,18 @@ class DataAnalyticsTest {
     }
 
     @Test
+    void averagesFeatureCountsSeparatelyForEachSource() {
+        DataSample fish = new DataSample(
+                "S-04", "fish", "camera-2", 5, SampleStatus.LABELED);
+
+        Map<String, Double> averages = DataAnalytics.averageFeatureCountBySource(
+                List.of(cat, dog, fish));
+
+        assertEquals(Map.of("camera-2", 10.5, "camera-1", 8.0), averages);
+        assertEquals(List.of("camera-2", "camera-1"), List.copyOf(averages.keySet()));
+    }
+
+    @Test
     void analyticsLeaveMutableInputUnchanged() {
         List<DataSample> samples = new ArrayList<>(List.of(cat, dog, bird));
         List<DataSample> original = List.copyOf(samples);
@@ -109,6 +123,7 @@ class DataAnalyticsTest {
         DataAnalytics.sortedNormalizedLabels(samples);
         DataAnalytics.countBySource(samples);
         DataAnalytics.maxByFeatureCount(samples);
+        DataAnalytics.averageFeatureCountBySource(samples);
         List<DataSample> sorted = DataAnalytics.sortByFeatureCountAndId(samples);
 
         assertNotSame(samples, sorted);
